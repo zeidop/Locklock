@@ -20,7 +20,7 @@ local config = {
     dashMultiplier = 1.5, dashEnabled = true, instantDash = false,
     antiStun = false, dashAssist = true,
     assistAngle = 50, assistMaxT = 0.44, assistStopDist = 3,
-    assistSpikeOn = 5local Players = game:GetService("Players")
+    assistSpikeOn = 50, assistSpikeOff = 35, assistWindow = 0.35, assistLag = 0.07,
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
