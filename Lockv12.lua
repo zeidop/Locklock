@@ -20,8 +20,8 @@ local config = {
     dashMultiplier = 1.5, dashEnabled = true, instantDash = false,
     antiStun = false, dashAssist = true,
     assistAngle = 50, assistMaxT = 0.44, assistStopDist = 3,
-    assistSpikeOn = 50, assistSpikeOff = 35, assistWindow = 0.35, assistLag = 0.07,
-    aboveView = false, aboveHeight = 3,
+    assistSpikeOn = 50, assistSpikeOff = 35, assistWindow = 0.35, assistLag = 0.06,
+    aboveView = false, aboveHeight = 12,
     lockBtnXScale = 0.75, lockBtnXOffset = 0,
     lockBtnYScale = 0.65, lockBtnYOffset = 0,
     lockFree = false
@@ -1449,8 +1449,9 @@ local function cameraLockStep(dt)
             local pt = PREDICT_TIME
             if PREDICT_TIME > 0 then pt = PREDICT_TIME + (config.liveComp or 0) end
             aimPosition = leadPoint(targetPos, vel, camPos0, pt, MAX_LEAD_RATIO, 16)
-            -- dash: predict segun la condicion (BUENO/MEDIO/MALO, ver EXTRAS); se mide desde TU personaje, tope amplio
-            local dpt = config.dashPredictNow or config.dashPredict or PREDICT_TIME
+            -- dash: su propio predict + el mismo ajuste; se mide desde TU personaje y con tope amplio
+            local dpt = config.dashPredict or PREDICT_TIME
+            if dpt > 0 then dpt = dpt + (config.liveComp or 0) end
             local mr0 = myRoot()
             dashAimPos = leadPoint(targetPos, vel, mr0 and mr0.Position or camPos0, dpt, 0.6, 30)
         end
@@ -1914,7 +1915,7 @@ end)
 -- ============================================
 -- DASH ASSIST (CON MENÚ DE CONFIGURACIÓN)
 -- ============================================
-;(function()
+do
     local STEER_MAX_ANGLE = math.rad(config.assistAngle or 50)
     local MAX_T = config.assistMaxT or 0.44
     local STOP_DIST = config.assistStopDist or 3
@@ -2297,7 +2298,7 @@ end)
         end
         lastH = h
     end)
-end)()
+end
 
 -- ============================================
 -- SKIN VISUAL (SOLO INTERFAZ - no cambia ninguna logica ni funcion)
@@ -2728,9 +2729,9 @@ do
 end
 
 -- ============================================================
--- ZEIDOP EXTRAS v11  (ya integrado en el hub)
+-- ZEIDOP EXTRAS v10.5  (ya integrado en el hub)
 -- Incluye: predict adaptativo, Jump Sync, pestana ESTILO y selector de listas.
--- Un solo Dash Assist (el clasico) con predict propio por condicion (BUENO/MEDIO/MALO). Sin V2.
+-- Un solo Dash Assist (el clasico) con predict propio. Sin V2, sin Lag automatico, sin filtro de saltos.
 -- El cerebro del lock (cameraLockStep / faceStep / CAM_PRIORITY) NO se toca.
 -- ============================================================
 do
@@ -2744,8 +2745,7 @@ do
         jumpSync = true, jumpSyncNeedLock = true, jumpSyncRange = 25, jumpSyncDelay = 0, jumpSyncVy = 25,
         btnOpacity = 0, opacityMini = false,
         btnShape = { lock = "circle", jump = "circle", dash = "circle", mini = "circle" },
-        assistFollowLock = true, predictAdaptive = true, predictComp = 1.0,
-        dashPredict = 0.176, dashPredictB = 0.200, dashPredictC = 0.235, dashTiers = true,
+        assistFollowLock = true, predictAdaptive = true, predictComp = 1.0, dashPredict = 0.176,
     }
     for k, v in pairs(defaults) do
         if config[k] == nil then config[k] = v end
@@ -2772,16 +2772,6 @@ end
 
 -- ---------- MEDIDOR DE FPS / PING (solo mide, no toca nada) ----------
 X.perf = { fps = 60, p90 = 1 / 60, ping = 50, pingP90 = 50 }
-X.tier, X.cand, X.candN = nil, nil, 0
--- predict del dash que corresponde a la condicion actual (se escribe en config.dashPredictNow)
-function X.updateDash()
-    if config.dashTiers then
-        local vals = { config.dashPredict or 0.176, config.dashPredictB or 0.200, config.dashPredictC or 0.235 }
-        config.dashPredictNow = vals[X.tier or 1]
-    else
-        config.dashPredictNow = (config.dashPredict or 0.176) + (config.liveComp or 0)
-    end
-end
 do
     local N, i = 40, 0
     local buf, tmp = {}, {}
@@ -2813,24 +2803,6 @@ do
                 table.sort(ptmp)
                 X.perf.pingP90 = ptmp[math.max(1, math.floor(cnt * 0.9 + 0.5))]
             end
-            -- condicion de red: BUENO (1) ping<=45 y FPS>=80 / MEDIO (2) ping<=65 y FPS>=50 / MALO (3) el resto
-            do
-                local pp = X.perf.pingP90
-                local fp = 1 / math.max(X.perf.p90, 0.001)
-                local tp = (pp <= 45) and 1 or ((pp <= 65) and 2 or 3)
-                local tf = (fp >= 80) and 1 or ((fp >= 50) and 2 or 3)
-                local want = math.max(tp, tf)
-                if X.tier == nil then
-                    X.tier = want
-                elseif want == X.tier then
-                    X.cand, X.candN = nil, 0
-                elseif want == X.cand then
-                    X.candN = X.candN + 1
-                    if X.candN >= 4 then X.tier, X.cand, X.candN = want, nil, 0 end -- 4 muestras = 1 s seguida
-                else
-                    X.cand, X.candN = want, 1
-                end
-            end
             -- ajuste del predict: solo suma lo que SOBRA respecto a 28 ms de ping y 120 FPS
             if config.predictAdaptive then
                 local dPing = math.max(0, X.perf.pingP90 - 28) / 1000
@@ -2839,7 +2811,6 @@ do
             else
                 config.liveComp = 0
             end
-            X.updateDash()
         end
     end)
 end
@@ -3382,30 +3353,17 @@ do
     U.use(dashPage)
     U.header("AJUSTES DEL ASSIST")
     do
-        local t = U.card(7)
+        local t = U.card(4)
         local f = U.btn("", t, 1, "F", nil, 12)
         U.toggle(f, "Dash sigue al lock", function() return config.assistFollowLock end, function(v) config.assistFollowLock = v end)
-        local g = U.btn("", t, 2, "F", nil, 12)
-        U.toggle(g, "Predict por condicion", function() return config.dashTiers end, function(v)
-            config.dashTiers = v
-            X.updateDash()
-        end)
-        local l1 = U.label("", t, 3, 2, 12)
-        U.stepper(l1, U.col("-", t, 3, 2), U.col("+", t, 3, 1), "BUENO: %.0f ms",
+        local l = U.label("", t, 2, 2, 12)
+        U.stepper(l, U.col("-", t, 2, 2), U.col("+", t, 2, 1), "Predict dash: %.0f ms",
             function() return (config.dashPredict or 0.176) * 1000 end,
-            function(v) config.dashPredict = v / 1000; X.updateDash() end, 0, 400, 1)
-        local l2 = U.label("", t, 4, 2, 12)
-        U.stepper(l2, U.col("-", t, 4, 2), U.col("+", t, 4, 1), "MEDIO: %.0f ms",
-            function() return (config.dashPredictB or 0.200) * 1000 end,
-            function(v) config.dashPredictB = v / 1000; X.updateDash() end, 0, 400, 1)
-        local l3 = U.label("", t, 5, 2, 12)
-        U.stepper(l3, U.col("-", t, 5, 2), U.col("+", t, 5, 1), "MALO: %.0f ms",
-            function() return (config.dashPredictC or 0.235) * 1000 end,
-            function(v) config.dashPredictC = v / 1000; X.updateDash() end, 0, 400, 1)
-        W.eff = U.label("", t, 6, 0, 11)
-        W.dbg = U.label("", t, 7, 0, 11)
+            function(v) config.dashPredict = v / 1000 end, 0, 400, 1)
+        W.eff = U.label("", t, 3, 0, 11)
+        W.dbg = U.label("", t, 4, 0, 11)
     end
-    U.hint("BUENO: ping <= 45 y FPS >= 80.  MEDIO: ping <= 65 y FPS >= 50.  MALO: el resto. El hub cambia solo de uno a otro tras 1 s seguido. Si apagas 'por condicion', usa BUENO + el ajuste adaptativo.", 56)
+    U.hint("Predict dash es independiente del predict del lock: cambiarlo no mueve el M1 ni las habilidades. Con predict apagado el dash usa Lag / Max T.", 44)
     U.finish()
 
     ;(function()
@@ -3500,13 +3458,9 @@ do
             if dashPage.Visible then
                 local l2
                 if config.assistFollowLock and config.predictEnabled then
-                    if config.dashTiers then
-                        local names = { "BUENO", "MEDIO", "MALO" }
-                        l2 = string.format("Condicion: %s -> predict dash %d ms", names[X.tier or 1],
-                            math.floor((config.dashPredictNow or 0.176) * 1000 + 0.5))
-                    else
-                        l2 = string.format("Predict dash: %d ms (BUENO + ajuste)", math.floor((config.dashPredictNow or 0.176) * 1000 + 0.5))
-                    end
+                    l2 = string.format("Dash: predict %d ms + ajuste %d ms",
+                        math.floor((config.dashPredict or 0.176) * 1000 + 0.5),
+                        math.floor((config.liveComp or 0) * 1000 + 0.5))
                 else
                     l2 = "Dash con Lag / Max T fijos (engranaje)"
                 end
@@ -3530,5 +3484,5 @@ do
     end)
 end
 
-print("Zeidop Hub v11 OK - LOCK + ASSIST (predict por condicion) + PREDICT ADAPTATIVO + JUMP SYNC + ESTILO + SELECTOR")
+print("Zeidop Hub v10.5 OK - LOCK + ASSIST (predict propio) + PREDICT ADAPTATIVO + JUMP SYNC + ESTILO + SELECTOR")
 end
