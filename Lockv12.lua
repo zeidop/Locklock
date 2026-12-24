@@ -3529,10 +3529,12 @@ do
 
         local to = r.Position - focus
         local side = Vector3.new(to.X, 0, to.Z).Magnitude
-        local far = math.clamp((side - 8) / 22, 0, 1)
-        local h = config.aboveHeight * (1 - 0.6 * far)
-        local pitch = math.atan2(to.Y, math.max(side, 12)) - math.rad(h)
-        pitch = math.clamp(pitch, -math.rad(35), math.rad(8))
+            local CERCA, LEJOS = 5, 30           -- distancias en studs
+local MULT_CERCA, MULT_LEJOS = 1.6, 0.4
+local far = math.clamp((side - CERCA) / (LEJOS - CERCA), 0, 1)
+local h = config.aboveHeight * (MULT_CERCA + (MULT_LEJOS - MULT_CERCA) * far)
+        local TOPE_ABAJO, TOPE_ARRIBA = 20, 8 -- grados
+pitch = math.clamp(pitch, -math.rad(TOPE_ABAJO), math.rad(TOPE_ARRIBA))
         place(cam, focus, zoom, flat, pitch)
         applied = true
     end)
