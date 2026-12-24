@@ -3486,3 +3486,54 @@ end
 
 print("Zeidop Hub v10.5 OK - LOCK + ASSIST (predict propio) + PREDICT ADAPTATIVO + JUMP SYNC + ESTILO + SELECTOR")
 end
+
+-- ABOVE FLUIDO
+do
+    local BIND = "ZeidopAboveFluido"
+    local REST = math.rad(-15) -- inclinacion al soltar
+    local applied = false
+    local params = RaycastParams.new()
+    params.FilterType = Enum.RaycastFilterType.Exclude
+    pcall(function() RunService:UnbindFromRenderStep(BIND) end)
+
+    local function place(cam, focus, zoom, flat, pitch)
+        local look = flat.Unit * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
+        local pos = focus - look * zoom
+        local ignore = {}
+        for _, pl in ipairs(Players:GetPlayers()) do
+            if pl.Character then ignore[#ignore + 1] = pl.Character end
+        end
+        params.FilterDescendantsInstances = ignore
+        local hit = workspace:Raycast(focus, pos - focus, params)
+        if hit and hit.Instance.CanCollide then pos = hit.Position + hit.Normal * 0.5 end
+        cam.CFrame = CFrame.lookAt(pos, pos + look)
+    end
+
+    RunService:BindToRenderStep(BIND, Enum.RenderPriority.Camera.Value + 1, function()
+        local cam = workspace.CurrentCamera
+        if not cam then return end
+        local focus = cam.Focus.Position
+        local zoom = (cam.CFrame.Position - focus).Magnitude
+        local flat = cam.CFrame.LookVector * Vector3.new(1, 0, 1)
+        if flat.Magnitude < 0.01 then return end
+
+        local ch = targetLock and lockedPlayer and lockedPlayer.Character
+        local r = ch and ch:FindFirstChild("HumanoidRootPart")
+        if not (r and config.aboveView and not config.lockFree) then
+            if applied then
+                applied = false
+                place(cam, focus, zoom, flat, REST)
+            end
+            return
+        end
+
+        local to = r.Position - focus
+        local side = Vector3.new(to.X, 0, to.Z).Magnitude
+        local far = math.clamp((side - 8) / 22, 0, 1)
+        local h = config.aboveHeight * (1 - 0.6 * far)
+        local pitch = math.atan2(to.Y, math.max(side, 12)) - math.rad(h)
+        pitch = math.clamp(pitch, -math.rad(35), math.rad(8))
+        place(cam, focus, zoom, flat, pitch)
+        applied = true
+    end)
+end
