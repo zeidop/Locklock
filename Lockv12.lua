@@ -3487,10 +3487,11 @@ end
 print("Zeidop Hub v10.5 OK - LOCK + ASSIST (predict propio) + PREDICT ADAPTATIVO + JUMP SYNC + ESTILO + SELECTOR")
 end
 
--- ABOVE FLUIDO
+-- ABOVE FLUIDO (altura fija)
 do
     local BIND = "ZeidopAboveFluido"
-    local REST = math.rad(-15) -- inclinacion al soltar
+    local TOPE_ABAJO, TOPE_ARRIBA = 20, 8 -- grados
+    local REST = math.rad(-15)            -- inclinacion al soltar
     local applied = false
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
@@ -3529,12 +3530,9 @@ do
 
         local to = r.Position - focus
         local side = Vector3.new(to.X, 0, to.Z).Magnitude
-            local CERCA, LEJOS = 5, 30           -- distancias en studs
-local MULT_CERCA, MULT_LEJOS = 1.6, 0.4
-local far = math.clamp((side - CERCA) / (LEJOS - CERCA), 0, 1)
-local h = config.aboveHeight * (MULT_CERCA + (MULT_LEJOS - MULT_CERCA) * far)
-        local TOPE_ABAJO, TOPE_ARRIBA = 20, 8 -- grados
-pitch = math.clamp(pitch, -math.rad(TOPE_ABAJO), math.rad(TOPE_ARRIBA))
+        local h = config.aboveHeight -- fija, sin importar la distancia
+        local pitch = math.atan2(to.Y, math.max(side, 12)) - math.rad(h)
+        pitch = math.clamp(pitch, -math.rad(TOPE_ABAJO), math.rad(TOPE_ARRIBA))
         place(cam, focus, zoom, flat, pitch)
         applied = true
     end)
