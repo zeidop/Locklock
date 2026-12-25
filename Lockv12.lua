@@ -2230,6 +2230,21 @@ do
         if speedH < 10 then return end
 
         local toT = Vector3.new(tRoot.Position.X - hrp.Position.X, 0, tRoot.Position.Z - hrp.Position.Z)
+        local DETRAS, ZONA = 6, 10 -- studs
+local hum = hrp.Parent and hrp.Parent:FindFirstChildOfClass("Humanoid")
+local enAire = hum and hum.FloorMaterial == Enum.Material.Air
+if toT.Magnitude < ZONA and (TH.latSide == 0 or enAire) then
+    local meta = toT + origDir * DETRAS
+    if origDir:Dot(meta) <= 0 then return end -- ya estas detras: no te regresa
+    local d = meta.Unit
+    local nv = Vector3.new(d.X * speedH, cur.Y, d.Z * speedH)
+    if driver and driver.Parent then
+        setVel(driver, nv)
+    else
+        hrp.AssemblyLinearVelocity = nv
+    end
+    return
+        end
         if toT.Magnitude < STOP_DIST then return end
 
         local ang = math.acos(math.clamp(origDir:Dot(toT.Unit), -1, 1))
