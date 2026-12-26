@@ -3502,12 +3502,12 @@ end
 print("Zeidop Hub v10.5 OK - LOCK + ASSIST (predict propio) + PREDICT ADAPTATIVO + JUMP SYNC + ESTILO + SELECTOR")
 end
 
--- ABOVE FLUIDO (FIJO / PIES)
+-- ABOVE FLUIDO (FIJO / ADAPTATIVO)
 do
     local BIND = "ZeidopAboveFluido"
     local TOPE_ABAJO, TOPE_ARRIBA = 20, 8 -- grados
-    local REST = math.rad(-15)
-    local applied, modoPies = false, false
+    local REST = math.rad(-15)            -- inclinacion al soltar
+    local applied, adaptativo = false, false
     local params = RaycastParams.new()
     params.FilterType = Enum.RaycastFilterType.Exclude
     pcall(function() RunService:UnbindFromRenderStep(BIND) end)
@@ -3517,29 +3517,25 @@ do
     local gui = Instance.new("ScreenGui")
     gui.Name, gui.ResetOnSpawn, gui.Parent = BIND, false, pg
     local btn = Instance.new("TextButton")
-    btn.Size = UDim2.new(0, 110, 0, 32)
-    btn.Position = UDim2.new(0.5, -55, 0, 8)
+    btn.Size = UDim2.new(0, 150, 0, 32)
+    btn.Position = UDim2.new(0.5, -75, 0, 8)
     btn.BackgroundColor3 = Color3.fromRGB(70, 50, 130)
     btn.TextColor3 = Color3.new(1, 1, 1)
     btn.Font, btn.TextSize, btn.Text = Enum.Font.GothamBold, 13, "Above FIJO"
     btn.Parent = gui
     btn.Activated:Connect(function()
-        modoPies = not modoPies
-        btn.Text = modoPies and "Above PIES" or "Above FIJO"
+        adaptativo = not adaptativo
+        btn.Text = adaptativo and "Above ADAPTATIVO" or "Above FIJO"
     end)
 
-    local function ignorarJugadores()
+    local function place(cam, focus, zoom, flat, pitch)
+        local look = flat.Unit * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
+        local pos = focus - look * zoom
         local ignore = {}
         for _, pl in ipairs(Players:GetPlayers()) do
             if pl.Character then ignore[#ignore + 1] = pl.Character end
         end
         params.FilterDescendantsInstances = ignore
-    end
-
-    local function place(cam, focus, zoom, flat, pitch)
-        local look = flat.Unit * math.cos(pitch) + Vector3.new(0, math.sin(pitch), 0)
-        local pos = focus - look * zoom
-        ignorarJugadores()
         local hit = workspace:Raycast(focus, pos - focus, params)
         if hit and hit.Instance.CanCollide then pos = hit.Position + hit.Normal * 0.5 end
         cam.CFrame = CFrame.lookAt(pos, pos + look)
@@ -3565,19 +3561,13 @@ do
 
         local to = r.Position - focus
         local side = Vector3.new(to.X, 0, to.Z).Magnitude
-        local pitch
-
-        if modoPies and side <= 60 then
-            ignorarJugadores()
-            local suelo = workspace:Raycast(r.Position, Vector3.new(0, -80, 0), params)
-            local sueloY = suelo and suelo.Position.Y or (r.Position.Y - 3)
-            local t = math.clamp((side - 22) / 6, 0, 1) -- paso suave torso -> pies
-            local y = r.Position.Y + (sueloY - r.Position.Y) * t
-            pitch = math.atan2(y - focus.Y, math.max(side, 12))
-        else
-            pitch = math.atan2(to.Y, math.max(side, 12)) - math.rad(config.aboveHeight)
+        local h = config.aboveHeight
+        if adaptativo then
+            local far = math.clamp((side - 5) / 25, 0, 1) -- de 5 a 30 studs
+            h = h * (1.6 - 1.2 * far)
         end
 
+        local pitch = math.atan2(to.Y, math.max(side, 12)) - math.rad(h)
         pitch = math.clamp(pitch, -math.rad(TOPE_ABAJO), math.rad(TOPE_ARRIBA))
         place(cam, focus, zoom, flat, pitch)
         applied = true
